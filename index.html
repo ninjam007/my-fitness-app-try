@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive Fitness & Recovery Portal</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #38bdf8;
+            --success: #4ade80;
+            --accent: #f43f5e;
+            --recovery: #a78bfa;
+            --triathlon: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+        .phone-container {
+            width: 100%; max-width: 412px; height: 844px;
+            background-color: #000; border-radius: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            border: 12px solid #334155; overflow: hidden;
+            position: relative; display: flex; flex-direction: column;
+        }
+
+        .app-header { background-color: var(--card-bg); padding: 12px; border-bottom: 1px solid #273549; text-align: center; }
+        .app-header h1 { font-size: 1.1rem; font-weight: 700; }
+        .app-header p { font-size: 0.75rem; color: var(--text-muted); }
+
+        .cmd-nav-bar { 
+            background: #131e31; 
+            display: grid; 
+            grid-template-columns: 1fr 1.3fr 1.3fr; 
+            gap: 6px; 
+            padding: 6px 12px; 
+            border-bottom: 1px solid #334155; 
+        }
+        .btn-cmd { 
+            background: #1e293b; 
+            color: var(--text-main); 
+            border: 1px solid #334155; 
+            padding: 5px 2px; 
+            border-radius: 6px; 
+            font-size: 0.7rem; 
+            font-weight: 600; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 4px;
+            transition: all 0.2s;
+        }
+        .btn-cmd:hover { background: #2d3d57; border-color: var(--primary); }
+
+        .app-screen { flex: 1; overflow-y: auto; padding: 14px; display: none; padding-bottom: 30px; }
+        .app-screen.active { display: block; }
+        h2 { font-size: 1.05rem; margin-bottom: 10px; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+        h3 { font-size: 0.95rem; margin-bottom: 4px; }
+
+        .card { background-color: var(--card-bg); border-radius: 12px; padding: 12px; margin-bottom: 10px; border: 1px solid #334155; }
+        
+        .btn { background-color: var(--primary); color: #0f172a; border: none; padding: 10px; border-radius: 8px; width: 100%; font-weight: 600; cursor: pointer; font-size: 0.85rem; display: flex; justify-content: center; align-items: center; gap: 6px; }
+        .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); margin-top: 6px; }
+        .btn-accent { background-color: var(--accent); color: white; }
+        .btn-success { background-color: var(--success); color: #0f172a; }
+
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+        .day-box { background: #0f172a; border: 1px solid #334155; padding: 6px 2px; border-radius: 6px; text-align: center; cursor: pointer; font-size: 0.65rem; color: var(--text-muted); }
+        .day-box.active { border-color: var(--primary); background: rgba(56, 189, 248, 0.1); color: #fff; }
+        .day-box.rest-day { border-color: var(--recovery); color: var(--recovery); }
+        .day-box.completed { background: rgba(74, 222, 128, 0.2); border-color: var(--success); color: #fff; }
+
+        .split-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; }
+        .two-way-selector { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0; }
+        .selector-opt { background: #0f172a; border: 1px solid #334155; padding: 10px 4px; border-radius: 8px; text-align: center; cursor: pointer; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+        .selector-opt.selected { border-color: var(--primary); background: rgba(56, 189, 248, 0.15); color: var(--primary); }
+
+        .workout-modal { position: absolute; top: 100px; left: 0; width: 100%; height: calc(100% - 100px); background: var(--bg-color); z-index: 100; display: none; flex-direction: column; padding: 16px; overflow-y: auto; }
+        .timer-display { font-size: 2.2rem; font-weight: 800; color: var(--primary); text-align: center; margin: 8px 0; font-family: monospace; }
+        
+        .progress-bar-container { background: #334155; border-radius: 6px; height: 8px; width: 100%; overflow: hidden; margin-bottom: 12px; }
+        .progress-bar-fill { background: var(--success); height: 100%; width: 0%; transition: width 0.3s ease; }
+
+        .feedback-tag { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; margin-right: 6px; margin-bottom: 6px; }
+        .tag-burn { background: rgba(74, 222, 128, 0.15); color: var(--success); border: 1px solid var(--success); }
+        .tag-avoid { background: rgba(244, 63, 94, 0.15); color: var(--accent); border: 1px solid var(--accent); }
+
+        /* ADVANCED SIMULATOR DISPLAY PANELS WITH INTERACTIVE MUSCLE TARGET WINDOWS */
+        .media-viewport {
+            width: 100%; height: 165px; background: #020617; border-radius: 8px;
+            margin-bottom: 10px; border: 2px dashed #475569; position: relative;
+            display: flex; align-items: center; padding: 12px; overflow: hidden;
+        }
+        .media-tag { position: absolute; top: 6px; left: 6px; background: rgba(244,63,94,0.85); font-size: 0.55rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-transform: uppercase; }
+        
+        .media-left { width: 60%; display: flex; flex-direction: column; justify-content: center; z-index: 2; }
+        .media-right-anatomy { 
+            width: 40%; height: 100%; 
+            background: #0f172a; border-left: 1px solid #334155;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            position: relative; border-radius: 0 6px 6px 0; padding: 4px;
+        }
+        .anatomy-indicator-dot {
+            position: absolute; width: 10px; height: 10px; background: var(--accent);
+            border-radius: 50%; box-shadow: 0 0 10px var(--accent);
+            animation: pulse 1.2s infinite; display: none;
+        }
+        .anatomy-label-box { font-size: 0.6rem; font-weight: bold; color: var(--text-main); margin-top: 4px; text-align: center; }
+
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; }
+        .form-group input { width: 100%; background: #0f172a; border: 1px solid #334155; color: white; padding: 8px; border-radius: 6px; font-size: 0.85rem; }
+
+        .nav-bar { background-color: var(--card-bg); height: 55px; border-top: 1px solid #334155; display: flex; justify-content: space-around; align-items: center; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; color: var(--text-muted); font-size: 0.65rem; cursor: pointer; background: none; border: none; width: 25%; }
+        .nav-item.active { color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div class="phone-container">
+    <header class="app-header">
+        <h1 id="header-title">Adaptive Engine Portal</h1>
+        <p id="header-subtitle">Active Plan: Not Selected</p>
+    </header>
+
+    <nav class="cmd-nav-bar">
+        <button class="btn-cmd" onclick="navigateBack()">⏮ Back</button>
+        <button class="btn-cmd" onclick="navigatePlanHome()">🏠 Current Plan</button>
+        <button class="btn-cmd" onclick="navigateToCatalog()" style="color:var(--primary); ">🎯 Select Plans</button>
+    </nav>
+
+    <!-- INTERACTIVE WORKOUT PLAYER MODAL OVERLAY -->
+    <div id="workout-player" class="workout-modal">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h2 id="modal-workout-title" style="margin-bottom:0;">Workout Session</h2>
+            <button class="btn" style="width:auto; padding:4px 10px; background:#334155; color:white;" onclick="closeWorkoutPlayer()">✕ Exit</button>
+        </div>
+        
+        <div class="progress-bar-container">
+            <div id="player-progress" class="progress-bar-fill"></div>
+        </div>
+
+        <!-- SPLIT-VIEW MEDIA DEVICE FOR ANATOMICAL TRACKING -->
+        <div class="media-viewport" id="video-stream-box">
+            <div class="media-tag">🔴 MOTION LOOP</div>
+            
+            <div class="media-left">
+                <span id="video-placeholder-icon" style="font-size: 2rem; margin-bottom: 2px;">🏋️</span>
+                <div id="video-placeholder-title" style="font-size: 0.75rem; font-weight: bold; color: var(--primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Loading...</div>
+                <div style="font-size: 0.6rem; color: var(--text-muted); margin-top:2px;">[60 FPS Biomechanical Scan]</div>
+            </div>
+
+            <div class="media-right-anatomy">
+                <div id="anatomy-dot-glutes" class="anatomy-indicator-dot" style="top: 50%; left: 50%;"></div>
+                <div id="anatomy-dot-core" class="anatomy-indicator-dot" style="top: 35%; left: 50%;"></div>
+                <div id="anatomy-dot-hamstrings" class="anatomy-indicator-dot" style="top: 65%; left: 45%;"></div>
+                <div id="anatomy-dot-calves" class="anatomy-indicator-dot" style="top: 80%; left: 50%;"></div>
+                
+                <span id="anatomy-avatar" style="font-size: 2rem;">🧍</span>
+                <div id="anatomy-text-target" class="anatomy-label-box">ANATOMY MAP</div>
+            </div>
+        </div>
+
+        <div class="timer-display" id="player-timer">00:30</div>
+        
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+            <button id="btn-player-control" class="btn btn-success" onclick="togglePlayerTimer()">▶ Start Interv</button>
+            <button class="btn btn-outline" style="margin-top:0;" onclick="skipPlayerStep()">Skip ⏭</button>
+        </div>
+
+        <div class="card" style="background:#0f172a; padding:10px;">
+            <h3 id="player-step-name" style="color:var(--primary);">Movement Prompt</h3>
+            <p id="player-step-desc" style="font-size:0.8rem; color:var(--text-main); margin:4px 0; line-height:1.3;"></p>
+            
+            <div style="margin-top:8px;">
+                <div class="feedback-tag tag-burn" id="player-tag-burn">🔥 Feel Burn: Loading...</div>
+                <div class="feedback-tag tag-avoid" id="player-tag-avoid">⚠️ Injury Risk: Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 0: Plan Selector -->
+    <main id="screen-onboarding" class="app-screen active">
+        <h2>🎯 Select Your Training Journey</h2>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px;">All plans feature native Warm-Up and Cool-Down circuits with fully integrated structural anatomy indicators.</p>
+        
+        <div class="card" style="border-left: 4px solid var(--primary);">
+            <h3>👟 Return to Running (1 Month)</h3>
+            <p style="font-size: 0.75rem; color:var(--text-muted); margin: 6px 0;">Re-enter mechanics safely. Features structural run/walk interval intervals, cardiorespiratory stepups, and joint protection loops.</p>
+            <button class="btn" onclick="initializePlan('return_run')">Select This Journey</button>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--recovery);">
+            <h3>🍑 Abs & Glutes Core Shaper</h3>
+            <p style="font-size: 0.75rem; color:var(--text-muted); margin: 6px 0;">Targeted midsection toning and lower-body development. Includes local low-impact alignment matrices.</p>
+            <button class="btn" style="background-color: var(--recovery); color:#0f172a;" onclick="initializePlan('abs_glutes')">Select This Journey</button>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--triathlon);">
+            <h3>🏊 Minisprint Triathlon Track</h3>
+            <p style="font-size: 0.75rem; color:var(--text-muted); margin: 6px 0;">Multi-modality engine baseline conditioning. Integrates specialized rotator cuff triggers and deep foot recovery arcs.</p>
+            <button class="btn" style="background-color: var(--triathlon); color:#0f172a;" onclick="initializePlan('minisprint')">Select This Journey</button>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--success);">
+            <h3>🏁 My First 10K Blueprint</h3>
+            <p style="font-size: 0.75rem; color:var(--text-muted); margin: 6px 0;">Escalates aerobic capacity threshold models week-over-week. Assisted by dynamic post-run lactic flushes.</p>
+            <button class="btn" style="background-color: var(--success);" onclick="initializePlan('first_10k')">Select This Journey</button>
+        </div>
+    </main>
+
+    <!-- SCREEN 1: Dynamic Dashboard Calendar Layout -->
+    <main id="screen-dashboard" class="app-screen">
+        <div class="card">
+            <h2>📅 Adaptive Training Timeline</h2>
+            <div class="calendar-grid" id="calendar-container"></div>
+            <div class="card" style="background: #0f172a; margin-bottom: 0; padding: 10px;">
+                <p id="calendar-instruction" style="font-size:0.85rem; font-weight:600; color:var(--primary);"></p>
+                <p id="calendar-desc" style="font-size:0.75rem; color:var(--text-muted); margin-top: 3px;"></p>
+            </div>
+        </div>
+
+        <!-- ENGINE PANEL A: Cardio System Viewports -->
+        <div id="cardio-live-panel" class="card" style="display:none;">
+            <h2>⚡ Today is a Cardio Session</h2>
+            <p style="font-size: 0.75rem; color: var(--text-muted);">Select your target runtime environment option:</p>
+            <div class="split-selector">
+                <div id="opt-swim" class="selector-opt" onclick="selectCardioType('swim')">🏊 Pool</div>
+                <div id="opt-run" class="selector-opt" onclick="selectCardioType('run')">🏃 Run</div>
+                <div id="opt-elliptical" class="selector-opt" onclick="selectCardioType('elliptical')">🚴 Oval</div>
+            </div>
+            <div id="cardio-prescription-output" style="background:#0f172a; padding:10px; border-radius:8px; font-size:0.8rem; line-height:1.3; margin-bottom: 8px;">
+                Choose a modality to deploy parameters...
+            </div>
+            <button id="btn-start-cardio" class="btn btn-success" style="display:none; margin-top:4px;" onclick="launchInteractiveWorkout('cardio')">🚀 Launch Guided Workout Player</button>
+        </div>
+
+        <!-- ENGINE PANEL B: Gym Strength Modalities -->
+        <div id="sculpt-live-panel" class="card" style="display:none;">
+            <h2>🏋️ Today is a Gym Strength Session</h2>
+            <p style="font-size: 0.75rem; color: var(--text-muted);">Select your current structural biomechanics layout path:</p>
+            <div class="two-way-selector">
+                <div id="opt-pilates" class="selector-opt" onclick="selectSculptType('pilates')">🏡 Pilates Core</div>
+                <div id="opt-sculptgym" class="selector-opt" onclick="selectSculptType('sculptgym')">🏋️ Gym Strength</div>
+            </div>
+            <div id="sculpt-prescription-output" style="background:#0f172a; padding:10px; border-radius:8px; font-size:0.8rem; line-height:1.3; margin-bottom: 8px;">
+                Select structural path to map muscle zones...
+            </div>
+            <button id="btn-start-sculpt" class="btn btn-success" style="display:none; margin-top:4px;" onclick="launchInteractiveWorkout('sculpt')">🚀 Launch Guided Workout Player</button>
+        </div>
+
+        <!-- Adaptive Fatigue Controllers -->
+        <div id="completion-action-panel" class="card" style="display:none;">
+            <h2>🏁 Update Daily Progress Status</h2>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                <button class="btn" onclick="markDayComplete(true)">Completed Set</button>
+                <button class="btn btn-accent" onclick="triggerAdaptiveRecalibration()">Unable to Finish</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- SCREEN 2: Smart Watch Analytics Interface -->
+    <main id="screen-analytics" class="app-screen">
+        <h2>⌚ Watch Biometric Sync</h2>
+        <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:12px;">Input metrics from your wearable device to calculate biomechanical adaptations.</p>
+        
+        <div class="card">
+            <div class="form-group"><label>Average Heart Rate (BPM)</label><input type="number" id="biometric-hr" placeholder="e.g. 155"></div>
+            <div class="form-group"><label>Running Cadence (SPM)</label><input type="number" id="biometric-cadence" placeholder="e.g. 150"></div>
+            <button class="btn" onclick="analyzeBiometrics()">Run Biomechanical Diagnostic</button>
+        </div>
+
+        <div id="analytics-feedback-card" class="card" style="display:none; border-color: var(--success);">
+            <h3 style="color:var(--success); font-size: 0.9rem; margin-bottom: 6px;">💡 Form & Stance Recommendations</h3>
+            <p id="analytics-feedback-text" style="font-size: 0.8rem; line-height: 1.3; color: var(--text-main);"></p>
+        </div>
+    </main>
+
+    <!-- SCREEN 3: Recovery Logs -->
+    <main id="screen-recovery" class="app-screen">
+        <h2>🧘 Core Lumbar Management</h2>
+        <div class="card">
+            <h3>Spinal Decompression Drills</h3>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">• <strong>Child's Pose:</strong> Hold 60s to stretch tight lumbar muscles.<br>• <strong>Figure 4:</strong> Hold 45s/side to unlock tight glute structures pulling on your pelvis.</p>
+        </div>
+    </main>
+
+    <nav class="nav-bar">
+        <button id="nav-dashboard" class="nav-item" onclick="switchScreen('dashboard')"><span class="nav-icon">📅</span><span>Plan</span></button>
+        <button id="nav-analytics" class="nav-item" onclick="switchScreen('analytics')"><span class="nav-icon">⌚</span><span>Biometrics</span></button>
+        <button id="nav-recovery" class="nav-item" onclick="switchScreen('recovery')"><span class="nav-icon">🧘</span><span>Recovery</span></button>
+    </nav>
+</div>
+
+<script>
+    let activeEnvironmentType = ""; 
+    let selectedModalityCategory = ""; 
+    let currentActiveScreenId = "onboarding";
+    let platformNavigationHistory = ["onboarding"];
+
+    const universalSubCircuits = {
+        cardioWarmUp: [
+            { name: "[WARM-UP] Dynamic Leg Swings", duration: 30, icon: "🦵", anatomyZone: "glutes", desc: "Hold onto a structural pole. Swing your outer leg back and forth smoothly to fluid-prime the hip sockets.", burn: "Deep Hip Capsule / Glute Medius", avoid: "Do not round the lower back at your apex." },
+            { name: "[WARM-UP] Standing Arm Cycles", duration: 30, icon: "🔄", anatomyZone: "core", desc: "Extend arms straight out. Execute smooth, medium-paced circles to wake the thoracic links.", burn: "Shoulder Rotators / Upper Spine", avoid: "Avoid lifting shoulders up into your ears." }
+        ],
+        cardioCoolDown: [
+            { name: "[COOL-DOWN] Static Standing Calf Release", duration: 40, icon: "🧘", anatomyZone: "calves", desc: "Step one leg directly backward, forcing the heel completely flat down to unlock tight fascia links.", burn: "Gastrocnemius & Achilles base", avoid: "Avoid rapid bouncing; hold an even, deep tension stretch." },
+            { name: "[COOL-DOWN] Deep Hip Flexor Low Lunge", duration: 40, icon: "🧎", anatomyZone: "hamstrings", desc: "Drop back knee flat down. Gently lean forward to stretch out tight running muscles.", burn: "Hip Flexors / High Hamstring insertion", avoid: "Do not let front knee slide out past front toes." }
+        ],
+        sculptWarmUp: [
+            { name: "[WARM-UP] Cat Cow Structural Alignment", duration: 45, icon: "🐈", anatomyZone: "core", desc: "On hands and knees. Inhale to tilt spine down, exhale to fully flex back upward to decompress nerve points.", burn: "Deep Abdominal Wall / Erector Spinae", avoid: "Avoid jerky structural head movements." },
+            { name: "[WARM-UP] Unloaded Bodyweight Squat Drops", duration: 45, icon: "👟", anatomyZone: "glutes", desc: "Squat down slowly keeping body upright, driving weight firmly through your heels.", burn: "Quadriceps base / Neuromuscular Glute link", avoid: "Do not let your knees cave inward." }
+        ],
+        sculptCoolDown: [
+            { name: "[COOL-DOWN] Neutral Child's Pose Reset", duration: 45, icon: "👶", anatomyZone: "core", desc: "Sit backwards onto your heels, reach arms directly forward, and drop forehead to floor to dump systemic tension.", burn: "Lower Lumbar Spine Decompression", avoid: "Do not force your hips deeper if your knees pinch." },
+            { name: "[COOL-DOWN] Figure 4 Piriformis Release", duration: 45, icon: "🧘", anatomyZone: "glutes", desc: "Lie flat on your back. Cross left ankle onto your right thigh and gently pull right knee inward.", burn: "Outer Piriformis / Glute Medius panel", avoid: "Avoid lifting your upper shoulders off your training mat." }
+        ]
+    };
+
+    const standardMainCircuits = {
+        pilates: [
+            { name: "Precision Spine Deadbugs", duration: 50, icon: "🪲", anatomyZone: "core", desc: "Lie on your back, knees at 90 deg. Lower opposite arm and leg while actively flattening your spine against floor.", burn: "Deep Lower Transverse Abdominis", avoid: "Do not allow lower back to tilt or lift off floor (prevents back injury)." },
+            { name: "Pelvic Tilt Glute Bridges", duration: 50, icon: "🍑", anatomyZone: "glutes", desc: "Squeeze your lower torso down, then push through heels to raise hips into a straight diagonal beam.", burn: "Lower Gluteus Maximus / Upper Hamstrings", avoid: "Never hyperextend or arch the lower spine at the top." },
+            { name: "Side Clamshells (Left Leg)", duration: 45, icon: "🐚", anatomyZone: "glutes", desc: "Stack feet and hips at 90 deg. Keep heels glued while raising top knee to fire stabilizer lines.", burn: "Gluteus Medius (Side Butt Stability)", avoid: "Do not let your upper hip roll backwards during rotations." },
+            { name: "Side Clamshells (Right Leg)", duration: 45, icon: "🐚", anatomyZone: "glutes", desc: "Flip sides. Stack hip panels accurately and rotate the knee upward to secure stride safety.", burn: "Gluteus Medius (Side Butt Stability)", avoid: "Do not let your upper hip roll backwards during rotations." }
+        ],
+        sculptgym: [
+            { name: "Dumbbell Romanian Deadlifts", duration: 50, icon: "🏋️", anatomyZone: "hamstrings", desc: "Stand tall. Soften knees, hinge directly from hips while pushing butt back. Slide dumbbells down along shins.", burn: "High Hamstrings / Posterior Glute Tie-in", avoid: "Never round your lower back. Keep shoulders locked down back." },
+            { name: "Bodyweight Reverse Lunges", duration: 50, icon: "🏃", anatomyZone: "glutes", desc: "Step left leg straight back, dropping knee toward floor. Drive through front heel to rise back up.", burn: "Glute Base / Single-leg Running Balance", avoid: "Avoid letting front knee wobble inward; track over toes." },
+            { name: "Single-Leg Calf Raise Holds", duration: 45, icon: "🦵", anatomyZone: "calves", desc: "Stand on one foot. Lift heel high onto toe box, hold for 2 seconds, then slowly descend to ground.", burn: "Lower Soleus / Ankle Stability Shields", avoid: "Do not bounce at bottom; lock movement cadence tightly." },
+            { name: "Braced Forearm Plank", duration: 45, icon: "🪵", anatomyZone: "core", desc: "Set elbows under shoulders. Lock body straight, pull elbows toward toes to engage extreme core compression.", burn: "Full Abdominal Wall Alignment Core", avoid: "Never allow your hips to sag down toward floor." }
+        ],
+        swim: [
+            { name: "Continuous Aerobic Laps", duration: 60, icon: "🏊", anatomyZone: "core", desc: "Steady tempo swimming focusing on smooth forward finger entry lines.", burn: "Latissimus Dorsi / Shoulder Base", avoid: "Do not drop elbows during early catch arcs." }
+        ],
+        // DYNAMIC INTERVAL BLOCKS LOADED BY THE ACTIVE WEEK STEP DATA BELOW
+        run: [], 
+        elliptical: [
+            { name: "Resistance Step Up Pyramid", duration: 60, icon: "🚴", anatomyZone: "hamstrings", desc: "Increase tension by 3 units. Push firmly through handle levers.", burn: "Quadriceps Base / Posterior Chain Integration", avoid: "Do not push through toes; keep feet flat on pads." }
+        ]
+    };
+
+    // SYSTEM INTERVAL RUN DICTIONARY DETAILED BY PROGRESSION WEEK
+    const runningIntervalBlueprints = {
+        week1_2: [
+            { name: "[RUN INT] Jog Interval", duration: 60, icon: "🏃", anatomyZone: "calves", desc: "Pace: Very light jog. Intensity: RPE 4-5/10 (Conversational). focus on a quick, light foot strike.", burn: "Soleus / Cardiorespiratory baseline", avoid: "Do not sprint or reach your feet far out in front of your body." },
+            { name: "[WALK REC] Recovery Walk", duration: 90, icon: "🚶", anatomyZone: "core", desc: "Pace: Brisk recovery walk. Bring heart rate down completely. Stand tall.", burn: "Aerobic flush / Lungs", avoid: "Do not lean forward or slump over your hips." },
+            { name: "[RUN INT] Jog Interval", duration: 60, icon: "🏃", anatomyZone: "calves", desc: "Pace: Light jog. Keep arms bent at 90 degrees and loose.", burn: "Soleus / Ankle complex", avoid: "Avoid stamping your heels hard against the track." },
+            { name: "[WALK REC] Recovery Walk", duration: 90, icon: "🚶", anatomyZone: "core", desc: "Pace: Deep breathing structural recovery.", burn: "Heart rate down-regulation", avoid: "Avoid standing completely still; keep moving forward." }
+        ],
+        week3_4: [
+            { name: "[RUN INT] Tempo Jog Interval", duration: 120, icon: "🏃", anatomyZone: "calves", desc: "Pace: Moderate controlled jog. Intensity: RPE 5-6/10. Base target Zone 2/3.", burn: "Lower Gastroc / Quadriceps stability", avoid: "Avoid letting your knees bend inward as you land." },
+            { name: "[WALK REC] Recovery Walk", duration: 60, icon: "🚶", anatomyZone: "core", desc: "Short recovery block. Focus on deep exhales to drop tension.", burn: "Lactic clearance", avoid: "Do not check your phone; focus entirely on posture reset." },
+            { name: "[RUN INT] Tempo Jog Interval", duration: 120, icon: "🏃", anatomyZone: "calves", desc: "Pace: Controlled jog. Keep your posture tall and chin tucked.", burn: "Lower leg fascia / Cardio baseline", avoid: "Do not increase speed to chase higher pacing metrics." },
+            { name: "[WALK REC] Recovery Walk", duration: 60, icon: "🚶", anatomyZone: "core", desc: "Final recovery walk step before standard cooling loops engage.", burn: "Structural system cool down", avoid: "Do not sit down immediately." }
+        ]
+    };
+
+    const masterPlans = {
+        return_run: {
+            title: "Return to Running (1 Month)",
+            baseSchedule: [
+                { type: "Sculpt", title: "Gym Day: Structural Strength Base", desc: "Focus: Form tracking, high core engagement, ankle shield prep.", phase: "early" },
+                { type: "Rest", title: "Rest & Active Spine Decompression", desc: "Execute spinal unloading movements today to restore nerve pathways.", phase: "early" },
+                { type: "Cardio", title: "W1-2 Cardio: Run/Walk Baseline", desc: "Intervals: 1 min jog / 1.5 min walk loop. RPE 5 max.", phase: "early" },
+                { type: "Rest", title: "Rest & Active Walking", desc: "Flush tissues out with an easy 20 minute path walk.", phase: "early" },
+                { type: "Sculpt", title: "Gym Day: Core Stability Priority", desc: "Target deep abdominal layers to protect your back during runtime.", phase: "late" },
+                { type: "Cardio", title: "W3-4 Cardio: Extended Aerobic Tempo", desc: "Intervals: 2 min jog / 1 min walk loop. RPE 6 max.", phase: "late" },
+                { type: "Rest", title: "Weekly Ecosystem Reset Window", desc: "Full systemic down-regulation window.", phase: "late" }
+            ]
+        },
+        abs_glutes: { title: "Abs & Glutes Core Shaper", baseSchedule: [{ type: "Sculpt", title: "Sculpt Focus: Lower Body Split" }, { type: "Rest", title: "Rest Window" }] },
+        minisprint: { title: "Minisprint Triathlon Preparation Track", baseSchedule: [{ type: "Cardio", title: "Multi-Sport Cardio Block" }, { type: "Rest", title: "Rest Strategy" }] },
+        first_10k: { title: "My First 10K Journey", baseSchedule: [{ type: "Sculpt", title: "Gym: Structural Power Base" }, { type: "Rest", title: "Rest Block" }] }
+    };
+
+    let activePlanKey = ""; let activeSchedule = []; let currentDayIndex = 0;
+    let playerRoutine = []; let playerStepIndex = 0; let playerTimeLeft = 0; let playerTimerId = null;
+
+    function switchScreen(screenId, bypassHistory = false) {
+        if (document.getElementById('workout-player').style.display === "flex") closeWorkoutPlayer();
+        if (!bypassHistory && screenId !== currentActiveScreenId) platformNavigationHistory.push(currentActiveScreenId);
+        document.querySelectorAll('.app-screen').forEach(screen => screen.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+        document.getElementById(`screen-${screenId}`).classList.add('active');
+        currentActiveScreenId = screenId;
+        const matchingNav = document.getElementById(`nav-${screenId}`);
+        if(matchingNav) matchingNav.classList.add('active');
+    }
+
+    function navigateBack() {
+        if (document.getElementById('workout-player').style.display === "flex") { closeWorkoutPlayer(); return; }
+        if (platformNavigationHistory.length > 0) { switchScreen(platformNavigationHistory.pop(), true); } else { navigateToCatalog(); }
+    }
+
+    function navigatePlanHome() { if (!activePlanKey) { navigateToCatalog(); return; } switchScreen('dashboard'); }
+    function navigateToCatalog() { switchScreen('onboarding'); }
+
+    function initializePlan(planKey) {
+        activePlanKey = planKey;
+        document.getElementById('header-subtitle').innerText = `Active Plan: ${masterPlans[planKey].title}`;
+        activeSchedule = [...masterPlans[planKey].baseSchedule, ...masterPlans[planKey].baseSchedule].map((item, i) => ({
+            ...item, day: i + 1, completed: false
+        }));
+        currentDayIndex = 0; platformNavigationHistory = ["onboarding"]; switchScreen('dashboard'); buildCalendarUI();
+    }
+
+    function triggerAdaptiveRecalibration() {
+        alert("🚨 Fatigue Detected. Down-shifting upcoming running intervals back to Week 1-2 standard base options...");
+        for (let i = currentDayIndex + 1; i < activeSchedule.length; i++) {
+            if (activeSchedule[i].type === "Cardio") {
+                activeSchedule[i].title = "📉 Calibrated Lower-Pace Cardio Loop";
+                activeSchedule[i].desc = "⚠️ Running structural intervals modified to lower RPE intensity thresholds.";
+                activeSchedule[i].phase = "early"; // Hard force back to early phase intervals
+            }
+        }
+        markDayComplete(false);
+    }
+
+    function markDayComplete(success) {
+        if (success) activeSchedule[currentDayIndex].completed = true;
+        if (currentDayIndex < activeSchedule.length - 1) currentDayIndex++;
+        buildCalendarUI();
+    }
+
+    function buildCalendarUI() {
+        const container = document.getElementById('calendar-container'); container.innerHTML = "";
+        activeSchedule.forEach((item, index) => {
+            const el = document.createElement('div'); let isRest = item.type === "Rest";
+            el.className = `day-box ${index === currentDayIndex ? 'active' : ''} ${isRest ? 'rest-day' : ''} ${item.completed ? 'completed' : ''}`;
+            let icon = item.type === "Sculpt" ? "🏋️" : (item.type === "Cardio" ? "⚡" : "阻");
+            if(isRest) icon = "🧘";
+            el.innerHTML = `<div>D${item.day}</div><div style='font-size:0.75rem;'>${icon}</div>`;
+            el.onclick = () => selectCalendarDay(index); container.appendChild(el);
+        });
+        selectCalendarDay(currentDayIndex);
+    }
+
+    function selectCalendarDay(index) {
+        currentDayIndex = index;
+        document.querySelectorAll('.day-box').forEach((box, i) => { box.classList.remove('active'); if(i === index) box.classList.add('active'); });
+        const currentItem = activeSchedule[index];
+        document.getElementById('calendar-instruction').innerText = currentItem.title;
+        document.getElementById('calendar-desc').innerText = currentItem.desc || "Select parameters to deploy your adaptive routine below:";
+
+        const isCardio = currentItem.type === "Cardio"; const isSculpt = currentItem.type === "Sculpt";
+        document.getElementById('cardio-live-panel').style.display = isCardio ? 'block' : 'none';
+        document.getElementById('sculpt-live-panel').style.display = isSculpt ? 'block' : 'none';
+        document.getElementById('completion-action-panel').style.display = (isCardio || isSculpt) ? 'block' : 'none';
+        document.querySelectorAll('.selector-opt').forEach(el => el.classList.remove('selected'));
+        document.getElementById('btn-start-sculpt').style.display = 'none'; document.getElementById('btn-start-cardio').style.display = 'none';
+    }
+
+    function selectCardioType(type) {
+        activeEnvironmentType = type; selectedModalityCategory = "cardio";
+        document.querySelectorAll('#cardio-live-panel .selector-opt').forEach(el => el.classList.remove('selected'));
+        document.getElementById(`opt-${type}`).classList.add('selected');
+        
+        const currentItem = activeSchedule[currentDayIndex];
+        let runningTextDetails = "";
+        
+        if (type === "run") {
+            if (currentItem.phase === "early") {
+                runningTextDetails = "<br><br><strong>Current Run Spec: Week 1-2</strong><br>• Interv: 1-Min Jog / 1.5-Min Walk Recovery<br>• Intensity: RPE 4-5 (Easy, conversational)<br>• Target: 4 Rounds total.";
+            } else {
+                runningTextDetails = "<br><br><strong>Current Run Spec: Week 3-4</strong><br>• Interv: 2-Min Jog / 1-Min Walk Recovery<br>• Intensity: RPE 5-6 (Aerobic building)<br>• Target: 4 Rounds total.";
+            }
+        }
+
+        document.getElementById('cardio-prescription-output').innerHTML = `<strong>Engine Ready:</strong> Running target cardio modules.${runningTextDetails}<br><br><span style='color:var(--success); font-weight:600;'>✓ Anatomy matrix mapping attached.</span>`;
+        document.getElementById('btn-start-cardio').style.display = 'block';
+    }
+
+    function selectSculptType(type) {
+        activeEnvironmentType = type; selectedModalityCategory = "sculpt";
+        document.querySelectorAll('#sculpt-live-panel .selector-opt').forEach(el => el.classList.remove('selected'));
+        document.getElementById(`opt-${type}`).classList.add('selected');
+        document.getElementById('sculpt-prescription-output').innerHTML = `<strong>Engine Ready:</strong> Gym strength profiles calculated for stride support.<br><br><span style='color:var(--success); font-weight:600;'>✓ Anatomy tracking system loaded.</span>`;
+        document.getElementById('btn-start-sculpt').style.display = 'block';
+    }
+
+    function launchInteractiveWorkout(category) {
+        let targetCategory = category || selectedModalityCategory; if(!activeEnvironmentType || !targetCategory) return;
+        let compiledRoutine = (targetCategory === 'cardio') ? [...universalSubCircuits.cardioWarmUp] : [...universalSubCircuits.sculptWarmUp];
+        
+        let coreWorkoutElements = [];
+        if (targetCategory === "cardio" && activeEnvironmentType === "run") {
+            const currentItem = activeSchedule[currentDayIndex];
+            // Dynamically fetch intervals based on the current timeline week phase
+            coreWorkoutElements = (currentItem.phase === "early") ? [...runningIntervalBlueprints.week1_2] : [...runningIntervalBlueprints.week3_4];
+        } else {
+            coreWorkoutElements = standardMainCircuits[activeEnvironmentType] || [];
+        }
+        
+        compiledRoutine = [...compiledRoutine, ...coreWorkoutElements];
+        compiledRoutine = (targetCategory === 'cardio') ? [...compiledRoutine, ...universalSubCircuits.cardioCoolDown] : [...compiledRoutine, ...universalSubCircuits.sculptCoolDown];
+        
+        playerRoutine = compiledRoutine; playerStepIndex = 0;
+        document.getElementById('workout-player').style.display = "flex";
+        document.getElementById('modal-workout-title').innerText = "Active Biomechanical Circuit";
+        loadCurrentPlayerStep();
+    }
+
+    function closeWorkoutPlayer() { stopPlayerTimer(); document.getElementById('workout-player').style.display = "none"; }
+
+    function loadCurrentPlayerStep() {
+        if(playerStepIndex >= playerRoutine.length) {
+            stopPlayerTimer(); alert("🎉 Session Complete! Stride data updated successfully.");
+            closeWorkoutPlayer(); markDayComplete(true); return;
+        }
+
+        const currentStep = playerRoutine[playerStepIndex];
+        document.getElementById('player-step-name').innerText = currentStep.name;
+        document.getElementById('player-step-desc').innerText = currentStep.desc;
+        document.getElementById('player-tag-burn').innerText = `🔥 Feel Burn: ${currentStep.burn}`;
+        document.getElementById('player-tag-avoid').innerText = `⚠️ Injury Risk: ${currentStep.avoid}`;
+        document.getElementById('video-placeholder-icon').innerText = currentStep.icon || "🏋️";
+        document.getElementById('video-placeholder-title').innerText = currentStep.name.replace(/\[.*?\]\s*/, '');
+        
+        document.querySelectorAll('.anatomy-indicator-dot').forEach(dot => dot.style.display = "none");
+        let activeZone = currentStep.anatomyZone || "core";
+        const matchingDot = document.getElementById(`anatomy-dot-${activeZone}`);
+        if(matchingDot) matchingDot.style.display = "block";
+        document.getElementById('anatomy-text-target').innerText = `TARGET: ${activeZone.toUpperCase()}`;
+
+        playerTimeLeft = currentStep.duration; updateTimerDisplay();
+        document.getElementById('player-progress').style.width = `${(playerStepIndex / playerRoutine.length) * 100}%`;
+    }
+
+    function updateTimerDisplay() {
+        const mins = Math.floor(playerTimeLeft / 60).toString().padStart(2, '0');
+        const secs = (playerTimeLeft % 60).toString().padStart(2, '0');
+        document.getElementById('player-timer').innerText = `${mins}:${secs}`;
+    }
+
+    function togglePlayerTimer() {
+        const btn = document.getElementById('btn-player-control');
+        if(playerTimerId) {
+            stopPlayerTimer(); btn.innerText = "▶ Resume"; btn.className = "btn btn-success";
+        } else {
+            btn.innerText = "⏸ Pause Interval"; btn.className = "btn btn-accent";
+            playerTimerId = setInterval(() => {
+                playerTimeLeft--; updateTimerDisplay();
+                if(playerTimeLeft <= 0) { playerStepIndex++; loadCurrentPlayerStep(); }
+            }, 1000);
+        }
+    }
+
+    function stopPlayerTimer() {
+        if(playerTimerId) { clearInterval(playerTimerId); playerTimerId = null; }
+        document.getElementById('btn-player-control').innerText = "▶ Start Interv";
+        document.getElementById('btn-player-control').className = "btn btn-success";
+    }
+
+    function skipPlayerStep() { playerStepIndex++; loadCurrentPlayerStep(); }
+
+    function analyzeBiometrics() {
+        const hr = parseInt(document.getElementById('biometric-hr').value);
+        const cadence = parseInt(document.getElementById('biometric-cadence').value);
+        if(!hr || !cadence) { alert("Please input wearable metrics first."); return; }
+        document.getElementById('analytics-feedback-card').style.display = "block";
+        
+        let analysis = cadence < 160 
+            ? `静态 <strong>Low Cadence (${cadence} SPM):</strong> Overstriding detected. Heel strikes land too far out front, shooting kinetic shock straight up into the lumbar base.<br><br>👉 <strong>Correction:</strong> Shorten stride length and click footwork faster to land right under hips.`
+            : `✅ <strong>Optimal Cadence (${cadence} SPM):</strong> Excellent stride compression tracking. Forces are dispersed efficiently.`;
+        document.getElementById('analytics-feedback-text').innerHTML = analysis;
+    }
+</script>
+</body>
+</html>
